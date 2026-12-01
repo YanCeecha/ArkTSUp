@@ -31,11 +31,19 @@ export interface SemanticEnhance {
 const posKey = (file: string, line: number, col: number): string => file + ':' + line + ':' + col;
 
 /** 索引访问的对象类型是否属于 recipe29 豁免（Record/Map/枚举/类型化数组） */
-function isExemptIndexType(t: ts.Type, checker: ts.TypeChecker): boolean {
+function isExemptIndexType(t: ts.Type, checker: ts.TypeChecker, depth = 0): boolean {
   // any/unknown/error/never：保守不处理（调用方据此保留原判定）
   if (t.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never)) return false;
   const alias = t.aliasSymbol?.name;
   if (alias === 'Record') return true;
+  // type T1 = Record<string, number>：实例化后 aliasSymbol=T1（覆盖内置名），
+  // 向下展开别名声明 RHS 判定（防真实工程误报升级）
+  if (t.aliasSymbol && depth < 4) {
+    const d = t.aliasSymbol.declarations?.[0];
+    if (d && ts.isTypeAliasDeclaration(d) && d.type) {
+      if (isExemptIndexType(checker.getTypeFromTypeNode(d.type), checker, depth + 1)) return true;
+    }
+  }
   const symName = t.symbol?.name;
   if (symName === 'Map' || symName === 'ReadonlyMap' || symName === 'WeakMap') return true;
   // 枚举：枚举字面量类型或枚举符号
@@ -96,6 +104,10 @@ export function analyzeSemantics(files: string[]): SemanticEnhance {
   const path = require('node:path') as typeof import('node:path');
   const os = require('node:os') as typeof import('node:os');
   let shadowRoot = '';
+  // TypeScript 内部 normalizePath 会把 '\' 统一为 '/'（5.x 起 getSourceFiles()
+  // 返回的 fileName 恒为正斜杠形式），映射 key 必须用同一形式，否则 Windows 上
+  // 全部 miss，语义层静默退化为纯语法模式（D3 测试全空）。
+  const normTs = (p: string): string => p.replace(/\\/g, '/');
   let shadowToRoot = new Map<string, string>();
   let shadowFiles: string[] = [];
   try {
@@ -111,7 +123,7 @@ export function analyzeSemantics(files: string[]): SemanticEnhance {
       const target = path.join(shadowRoot, rel);
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.writeFileSync(target, fs.readFileSync(f, 'utf8'));
-      shadowToRoot.set(target, f);
+      shadowToRoot.set(normTs(target), f);
       shadowFiles.push(target);
     }
   } catch {
@@ -194,8 +206,12 @@ export function analyzeSemantics(files: string[]): SemanticEnhance {
   const remap = (s: Set<string>): Set<string> => {
     const out2 = new Set<string>();
     for (const k of s) {
-      const i = k.indexOf(':');
-      out2.add(realFile(k.slice(0, i)) + k.slice(i));
+      // posKey = file:line:col。Windows 盘符 'C:' 本身含冒号，indexOf(':') 会切在
+      // 盘符处导致映射永远 miss（shadow 路径泄漏，测试与 CLI 全部匹配失败）。
+      // 从右往左取两段（col、line），其余整体为文件路径。
+      const c = k.lastIndexOf(':');
+      const l = k.lastIndexOf(':', c - 1);
+      out2.add(realFile(k.slice(0, l)) + k.slice(l));
     }
     return out2;
   };

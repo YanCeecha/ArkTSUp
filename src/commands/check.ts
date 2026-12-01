@@ -27,7 +27,15 @@ const SEV_COLOR: Record<string, string> = {
   info: '\x1b[36m',    // cyan
 };
 const RESET = '\x1b[0m';
-const TOOL_VERSION: string = (require(path.join(__dirname, '..', '..', '..', 'package.json')) as { version: string }).version;
+// 版本号读取兼容多种包布局（仓库 dist/src、npm 包 dist/src、VS Code 插件 lib/），
+// 任何布局下读取失败都降级，绝不阻塞 CLI 启动（原实现为模块加载期裸 require，
+// 布局变化即整个模块图崩溃）。
+const TOOL_VERSION: string = (() => {
+  for (const rel of ['../../package.json', '../../../package.json', '../package.json']) {
+    try { return (require(rel) as { version: string }).version; } catch { /* 尝试下一个布局 */ }
+  }
+  return 'unknown';
+})();
 
 export function runCheck(argv: string[]): number {
   let target = '.';
