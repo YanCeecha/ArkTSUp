@@ -60,3 +60,52 @@
 - **v1.0.0**：稳定性打磨、全量回归、官方文档、正式发布
 
 > 防"水 PR"门禁（延续）：每个功能必须有竞品依据（本报告）+ 单测 + 官方 samples 回归 + 真实工程验证，缺一不可。
+
+## 6. 竞品复核（2026-12-01，v1.0.0 发布时）
+
+> 距首次调研 4 个半月，两个竞品均有实质演进。本节修正 §1–§3 中已过时的表述，为传播物料与 1.x 路线提供最新依据。
+
+### 6.1 codelinter CLI（官方）——能力大幅补齐
+
+依据：[codelinter 命令行文档](https://developer.huawei.com/consumer/cn/doc/doccenter-deveco-studio/ide-command-line-codelinter)（更新至 2026-09/10）。
+
+| 能力 | 8 月调研结论 | 2026-12 实测（文档） | 影响 |
+| --- | --- | --- | --- |
+| 独立 CLI | "依赖 DevEco 工具链" | 独立分发，配置环境变量即可用 | §3-4 优势表述过时 |
+| 自动修复 | "修复能力有限" | **`--fix` 执行 QuickFix** | D5 的"竞品修复为零"不再成立 |
+| 检查报告 | 无 | **`--format default/json/xml/html`** + `--output` | D2 的报告差异化被部分追平 |
+| 增量检查 | 无 | **`--incremental/-i`**（Git 增量文件） | D4 需重新表述（见下） |
+| CI 门禁 | 无 | **`--exit-on error,warn`** 非零退出码 | 门禁能力追平 |
+
+**仍然成立的差异**：规则集封闭（官方 ruleSet 仅可开关，不支持自定义规则逻辑）；ESLint 语法层架构，无 TypeChecker 语义判定；无 json2ts/template/resource 工具链；安装需单独下载解压（npm 一行 vs 手动配置）。
+
+**D4 需重新表述**：codelinter 的 `--incremental` 是 Git 文件级增量（对变更文件重扫），ArkTSUp 的指纹缓存是"全量未变直接复用结果 + 变更文件重扫"，语义不同且缓存对二次扫描更快（秒出 vs 重扫变更集），但"竞品无增量"的说法废止。
+
+### 6.2 oxk（oxc-ark）——上游跟进与 API 26 对齐
+
+依据：[oxc-ark README](https://github.com/ohos-rs/oxc-ark)（更新至 2025-12/2026）。
+
+- 上游跟进：OXC 0.153.0 / oxlint 1.87.0 / oxfmt 0.72.0，Rust 1.99 构建
+- `system-api-version` 规则成熟：minApiVersion 可配置，**版本表对齐 HarmonyOS API 26 SDK**（数据源官方化）——D1 的"规则少"表述收敛为"有，但无 migrate 升级路径联动"
+- **ets-static 模式**：支持 ArkTS 1.2 静态 ETS（显式 `--lang ets-static`）——ArkTSUp 当前覆盖 ArkTS 1.1
+- oxfmt 格式化器与 LSP 集成进入工具面
+
+### 6.3 新信号：学术阵营入场
+
+[HapCheck](https://dl.acm.org/doi/10.1145/3786583.3786895)（2026-07，ACM）：面向 OpenHarmony 的 DSL 静态缺陷检测框架，内嵌 DSL 定义 ArkTS 语义规则。学术原型暂无分发生态，但说明"ArkTS 语义级规则定义"正在成为方向——与 ArkTSUp 的 customRules DSL 思路同向。
+
+### 6.4 修正后的差异化坐标（传播物料以此为准）
+
+| 能力 | ArkTSUp | codelinter CLI | oxk |
+| --- | --- | --- | --- |
+| TypeChecker 语义判定（跨文件） | ✅ | ❌（ESLint 语法层） | ❌（保守启发式） |
+| 逐条规则溯源文档 | ✅ | ❌ | ❌ |
+| 免写代码自定义规则（AST 选择器 DSL） | ✅ | ❌（ruleSet 封闭） | 插件级（需写 Rust/JS） |
+| json2ts / template / resource | ✅ | ❌ | ❌ |
+| API 版本检查 + migrate 升级路径联动 | ✅（527 模块） | ❌（有 apiCompatibilityCheck，IDE 内） | ✅（API 26） |
+| `--fix` 自动修复 | ✅ | ✅（已追平表层） | ❌ |
+| HTML/JSON 报告 | ✅（含修复统计） | ✅（已追平表层） | JSON |
+| 增量 | ✅ 指纹缓存 | ✅ Git 增量 | ❌ |
+| 分发 | npm 一行 | 下载解压配环境变量 | npm/cargo |
+
+**1.x 启示**：D2/D5 的表层差异已被官方追平，壁垒收敛为三件事——**语义层精确度、迁移全流程工具链、规则可信度体系**。1.x 优先级建议：语义规则扩容（对齐 ets-static/ArkTS 1.2 是硬需求）> 与 oxk 的兼容基准（借用其 oxlint 生态做交叉验证）> 报告形态差异化（修复统计 + 升级路径推荐）。
