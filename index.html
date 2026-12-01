@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>arktsup — 给 ArkTS 提效的命令行小工具集</title>
+<meta name="description" content="HarmonyOS ArkTS 开发者 CLI 工具集：77 条官方规则扫描、JSON→ArkTS 类型生成、@ohos→@kit 迁移、资源检查、样板生成。不依赖 DevEco Studio，CI-ready。">
+<style>
+  :root {
+    --bg: #1a1b26; --bg-panel: #16161e; --bg-card: #24283b;
+    --fg: #c0caf5; --muted: #565f89; --border: #2f334d;
+    --blue: #7aa2f7; --purple: #bb9af7; --green: #9ece6a;
+    --red: #f7768e; --orange: #e0af68; --cyan: #7dcfff;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--fg);
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    line-height: 1.65;
+  }
+  code, pre, .mono { font-family: "Cascadia Code", Consolas, "SF Mono", Menlo, monospace; }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 0 24px; }
+
+  /* ---- hero ---- */
+  header { padding: 72px 0 48px; text-align: center; }
+  .logo {
+    display: inline-block; font-size: 15px; letter-spacing: 2px;
+    color: var(--purple); border: 1px solid var(--border); border-radius: 999px;
+    padding: 4px 16px; margin-bottom: 22px; background: var(--bg-panel);
+  }
+  h1 { font-size: 52px; font-weight: 800; letter-spacing: -1px; }
+  h1 .accent { color: var(--blue); }
+  .tagline { font-size: 19px; color: var(--muted); margin: 14px auto 6px; max-width: 720px; }
+  .tagline-en { font-size: 14px; color: var(--muted); opacity: .75; max-width: 760px; margin: 0 auto; }
+  .badges { margin: 26px 0 8px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .badges img { height: 20px; }
+  .install {
+    margin: 28px auto 0; max-width: 560px; display: flex; align-items: stretch;
+    background: var(--bg-panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+  }
+  .install code { flex: 1; padding: 15px 20px; font-size: 15.5px; color: var(--green); text-align: left; }
+  .install button {
+    background: var(--blue); color: var(--bg); border: 0; padding: 0 22px;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .install button:hover { filter: brightness(1.12); }
+  .cta { margin-top: 26px; display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    display: inline-block; padding: 11px 26px; border-radius: 10px; font-size: 15px;
+    font-weight: 600; text-decoration: none; border: 1px solid var(--border); color: var(--fg);
+  }
+  .btn.primary { background: var(--blue); color: var(--bg); border-color: transparent; }
+  .btn.primary:hover { filter: brightness(1.12); }
+  .btn:hover { border-color: var(--blue); }
+
+  /* ---- stats ---- */
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin: 30px 0 0; }
+  .stat {
+    background: var(--bg-panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px 10px; text-align: center;
+  }
+  .stat b { display: block; font-size: 26px; color: var(--orange); font-weight: 800; }
+  .stat span { font-size: 12.5px; color: var(--muted); }
+
+  /* ---- sections ---- */
+  section { padding: 56px 0 0; }
+  h2 { font-size: 28px; margin-bottom: 8px; }
+  h2 .k { color: var(--blue); }
+  .sub { color: var(--muted); font-size: 15px; margin-bottom: 28px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 22px 24px;
+  }
+  .card h3 { font-size: 16.5px; margin-bottom: 8px; }
+  .card h3 code { color: var(--cyan); background: none; font-size: 15.5px; }
+  .card p { font-size: 14px; color: var(--muted); }
+  .card .tags { margin-top: 12px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag {
+    font-size: 11.5px; padding: 2px 9px; border-radius: 999px;
+    background: var(--bg-panel); border: 1px solid var(--border); color: var(--purple);
+  }
+
+  /* ---- compare table ---- */
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; }
+  table { width: 100%; border-collapse: collapse; background: var(--bg-panel); font-size: 14px; }
+  th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; background: var(--bg-card); white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td:first-child { color: var(--fg); font-weight: 600; white-space: nowrap; }
+  .yes { color: var(--green); }
+  .no { color: var(--red); }
+  .part { color: var(--orange); }
+
+  /* ---- code demo ---- */
+  .demo {
+    background: var(--bg-panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 20px 24px; font-size: 13.5px; overflow-x: auto; line-height: 1.8;
+  }
+  .demo .c { color: var(--muted); }
+  .demo .cmd { color: var(--green); }
+  .demo .out { color: var(--muted); }
+  .demo .err { color: var(--red); }
+  .demo .fix { color: var(--blue); }
+
+  /* ---- footer ---- */
+  footer { margin-top: 70px; padding: 34px 0 46px; border-top: 1px solid var(--border); text-align: center; }
+  footer p { color: var(--muted); font-size: 13.5px; }
+  footer a { color: var(--blue); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+
+  @media (max-width: 760px) {
+    h1 { font-size: 36px; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    header { padding-top: 48px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="wrap">
+  <div class="logo">HARMONYOS · ARKTS · CLI</div>
+  <h1>arkt<span class="accent">sup</span></h1>
+  <p class="tagline">给 ArkTS 提效的命令行小工具集 — 扫描、修复、迁移、生成，一条命令全搞定</p>
+  <p class="tagline-en">A CLI toolkit for HarmonyOS ArkTS developers: 77 official-rule checks with --fix, JSON→ArkTS types, @ohos→@kit migration — no DevEco Studio required, CI-ready.</p>
+  <div class="badges">
+    <img src="https://img.shields.io/npm/v/arktsup" alt="npm version">
+    <img src="https://img.shields.io/badge/rules-77-blueviolet" alt="77 rules">
+    <img src="https://img.shields.io/badge/tests-137%20pass-brightgreen" alt="tests">
+    <img src="https://img.shields.io/badge/license-MIT-yellow" alt="MIT">
+  </div>
+  <div class="install">
+    <code>npm install -g arktsup</code>
+    <button onclick="copyCmd(this)">复制</button>
+  </div>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/YanCeecha/ArkTSUp">GitHub 仓库</a>
+    <a class="btn" href="https://www.npmjs.com/package/arktsup">npm 包主页</a>
+    <a class="btn" href="https://github.com/YanCeecha/ArkTSUp/blob/main/docs/RULES.md">77 条规则清单</a>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>77</b><span>条官方溯源规则</span></div>
+    <div class="stat"><b>137</b><span>测试用例全绿</span></div>
+    <div class="stat"><b>527</b><span>@ohos 模块版本表</span></div>
+    <div class="stat"><b>9</b><span>真实工程回归基线</span></div>
+    <div class="stat"><b>v1.0.0</b><span>首个稳定版</span></div>
+  </div>
+</header>
+
+<section class="wrap">
+  <h2>五个命令，覆盖 ArkTS 日常</h2>
+  <p class="sub">全部本地运行，零云依赖，Node.js ≥ 18</p>
+  <div class="grid">
+    <div class="card">
+      <h3><code>arktsup check</code></h3>
+      <p>按 77 条官方规则扫描 .ets 的 ArkTS 不兼容写法；类型感知语义判定，误报趋零。可自动修复项一键 <b>--fix</b>。</p>
+      <div class="tags"><span class="tag">--fix</span><span class="tag">--report</span><span class="tag">--watch</span><span class="tag">增量缓存</span></div>
+    </div>
+    <div class="card">
+      <h3><code>arktsup check --api-version</code></h3>
+      <p>内建 527 个 @ohos 模块的最低版本表。升级 HarmonyOS NEXT 之前就知道哪个 API 会挂。</p>
+      <div class="tags"><span class="tag">升级防翻车</span></div>
+    </div>
+    <div class="card">
+      <h3><code>arktsup json2ts</code></h3>
+      <p>后端接口 JSON → 符合 ArkTS 限制的类型声明（interface/class），生成的类型天然避开编译报错。</p>
+      <div class="tags"><span class="tag">--style class</span><span class="tag">--sort</span></div>
+    </div>
+    <div class="card">
+      <h3><code>arktsup migrate</code></h3>
+      <p>@ohos.* → @kit.* 废弃 API 批量迁移，旧工程升级 NEXT 的 import 地狱一键脱困。</p>
+      <div class="tags"><span class="tag">--dry-run</span></div>
+    </div>
+    <div class="card">
+      <h3><code>arktsup resource</code></h3>
+      <p>校验 $r() 引用、检出未使用资源、生成 R.ets 常量；资源名写错不再等到编译期才暴露。</p>
+      <div class="tags"><span class="tag">--i18n</span></div>
+    </div>
+    <div class="card">
+      <h3><code>arktsup template</code></h3>
+      <p>生成 page / component / model / state / dialog 样板，严格贴合 ArkTS 语法限制，新页面不再抄结构。</p>
+      <div class="tags"><span class="tag">@Observed</span><span class="tag">@CustomDialog</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap">
+  <h2>竞品空白，正是 <span class="k">arktsup</span> 的落点</h2>
+  <p class="sub">依据公开竞品调研（docs/COMPETITOR-ANALYSIS.md，2026-08）：每个差异化功能均有竞品空白依据 + 测试 + 官方样本回归</p>
+  <div class="table-wrap">
+    <table>
+      <tr><th>能力</th><th>arktsup</th><th>CodeLinter（官方）</th><th>oxc-ark</th></tr>
+      <tr><td>77 条规则逐条溯源官方</td><td class="yes">✔</td><td class="part">部分</td><td class="part">启发式</td></tr>
+      <tr><td>TypeChecker 语义判定（跨文件）</td><td class="yes">✔</td><td class="no">✘</td><td class="no">✘ 明言保守</td></tr>
+      <tr><td>自动修复 --fix</td><td class="yes">✔</td><td class="no">✘</td><td class="no">✘</td></tr>
+      <tr><td>HTML/JSON 工程迁移报告</td><td class="yes">✔</td><td class="no">✘</td><td class="no">✘</td></tr>
+      <tr><td>API 最低版本检查（527 模块）</td><td class="yes">✔</td><td class="part">仅 IDE 内</td><td class="part">规则少</td></tr>
+      <tr><td>json2ts / migrate / resource / template</td><td class="yes">✔</td><td class="no">✘</td><td class="no">✘</td></tr>
+      <tr><td>规则自定义 .arktsuprc（AST 选择器 DSL）</td><td class="yes">✔</td><td class="no">✘ 封闭</td><td class="no">✘ 封闭</td></tr>
+      <tr><td>纯 CLI / CI 一键接入（无需 DevEco）</td><td class="yes">✔</td><td class="no">需工具链</td><td class="yes">✔</td></tr>
+      <tr><td>声明式缓存增量扫描</td><td class="yes">✔</td><td class="no">✘</td><td class="no">✘</td></tr>
+    </table>
+  </div>
+</section>
+
+<section class="wrap">
+  <h2>一条命令接入 CI</h2>
+  <p class="sub">退出码即门禁：有 error 则非零退出。GitHub Action / pre-commit 均有一键接入脚本</p>
+  <div class="demo">
+<span class="c"># 提交前严格检查</span><br>
+<span class="cmd">$ npx arktsup check src/main/ets --min-severity error</span><br>
+<span class="out">src/main/ets/pages/Index.ets</span><br>
+<span class="err">  12:5   error  对象类型 User 不支持索引访问 obj['key']（arkts-no-props-by-index）</span><br>
+<span class="fix">         fix → 改用属性访问 obj.key</span><br>
+<span class="out">  2 problems (1 error, 1 warning)</span><br>
+<br>
+<span class="c"># 生成 HTML / JSON 迁移报告，直接交给团队看升级进度</span><br>
+<span class="cmd">$ npx arktsup check src/main/ets --fix --report out/report.html</span><br>
+<br>
+<span class="c"># GitHub Actions 一行接入（示例已验证可在 runner 上运行）</span><br>
+<span class="cmd">- run: npx arktsup check src/main/ets --min-severity error</span>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p><a href="https://github.com/YanCeecha/ArkTSUp">GitHub</a> · <a href="https://www.npmjs.com/package/arktsup">npm</a> · <a href="https://github.com/YanCeecha/ArkTSUp/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/YanCeecha/ArkTSUp/blob/main/docs/QUALITY-REPORT.md">质检报告</a></p>
+    <p style="margin-top:8px">MIT © YanCeecha — 给 ArkTS 提效的命令行小工具集</p>
+  </div>
+</footer>
+
+<script>
+function copyCmd(btn) {
+  navigator.clipboard.writeText('npm install -g arktsup').then(function () {
+    var t = btn.textContent; btn.textContent = '已复制 ✓';
+    setTimeout(function () { btn.textContent = t; }, 1600);
+  });
+}
+</script>
+</body>
+</html>

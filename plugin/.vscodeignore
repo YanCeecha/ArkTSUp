@@ -1,6 +1,0 @@
-src/**
-test/**
-scripts/**
-tsconfig.json
-.gitignore
-**/*.map
