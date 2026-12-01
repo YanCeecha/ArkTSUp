@@ -187,19 +187,19 @@
 
 <section class="wrap">
   <h2>竞品空白，正是 <span class="k">arktsup</span> 的落点</h2>
-  <p class="sub">依据公开竞品调研（docs/COMPETITOR-ANALYSIS.md，2026-08）：每个差异化功能均有竞品空白依据 + 测试 + 官方样本回归</p>
+  <p class="sub">依据公开竞品调研（docs/COMPETITOR-ANALYSIS.md，2026-08 首发 · 2026-12 复核）：竞品演进如实标注，每项差异均有依据 + 测试 + 官方样本回归</p>
   <div class="table-wrap">
     <table>
-      <tr><th>能力</th><th>arktsup</th><th>CodeLinter（官方）</th><th>oxc-ark</th></tr>
-      <tr><td>77 条规则逐条溯源官方</td><td class="yes">✔</td><td class="part">部分</td><td class="part">启发式</td></tr>
-      <tr><td>TypeChecker 语义判定（跨文件）</td><td class="yes">✔</td><td class="no">✘</td><td class="no">✘ 明言保守</td></tr>
-      <tr><td>自动修复 --fix</td><td class="yes">✔</td><td class="no">✘</td><td class="no">✘</td></tr>
-      <tr><td>HTML/JSON 工程迁移报告</td><td class="yes">✔</td><td class="no">✘</td><td class="no">✘</td></tr>
-      <tr><td>API 最低版本检查（527 模块）</td><td class="yes">✔</td><td class="part">仅 IDE 内</td><td class="part">规则少</td></tr>
+      <tr><th>能力</th><th>arktsup</th><th>codelinter（官方 CLI）</th><th>oxk（oxc-ark）</th></tr>
+      <tr><td>TypeChecker 语义判定（跨文件）</td><td class="yes">✔</td><td class="no">✘ ESLint 语法层</td><td class="no">✘ 保守启发式</td></tr>
+      <tr><td>逐条规则溯源文档</td><td class="yes">✔</td><td class="no">✘ 内置 ruleSet</td><td class="no">✘</td></tr>
+      <tr><td>免写代码自定义规则（AST 选择器 DSL）</td><td class="yes">✔</td><td class="no">✘ 规则集封闭</td><td class="part">插件级（需写 Rust/JS）</td></tr>
       <tr><td>json2ts / migrate / resource / template</td><td class="yes">✔</td><td class="no">✘</td><td class="no">✘</td></tr>
-      <tr><td>规则自定义 .arktsuprc（AST 选择器 DSL）</td><td class="yes">✔</td><td class="no">✘ 封闭</td><td class="no">✘ 封闭</td></tr>
-      <tr><td>纯 CLI / CI 一键接入（无需 DevEco）</td><td class="yes">✔</td><td class="no">需工具链</td><td class="yes">✔</td></tr>
-      <tr><td>声明式缓存增量扫描</td><td class="yes">✔</td><td class="no">✘</td><td class="no">✘</td></tr>
+      <tr><td>API 版本检查 + migrate 升级路径联动</td><td class="yes">✔ 527 模块</td><td class="part">IDE 内 apiCompatibilityCheck</td><td class="yes">✔ 对齐 API 26</td></tr>
+      <tr><td>自动修复 --fix</td><td class="yes">✔ 含修复统计</td><td class="yes">✔ 已支持</td><td class="no">✘</td></tr>
+      <tr><td>检查报告</td><td class="yes">✔ HTML/JSON</td><td class="yes">✔ HTML/JSON/XML</td><td class="part">JSON</td></tr>
+      <tr><td>增量策略</td><td class="yes">✔ 指纹缓存（未变秒出）</td><td class="yes">✔ Git 增量文件</td><td class="no">✘</td></tr>
+      <tr><td>安装方式</td><td class="yes">npm 一行</td><td class="part">下载解压配环境变量</td><td class="yes">npm / cargo</td></tr>
     </table>
   </div>
 </section>
