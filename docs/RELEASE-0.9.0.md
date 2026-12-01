@@ -35,4 +35,4 @@ arktsup check src/main/ets --report out/report.html
 - `propsByIndex` 由语法层改为类型感知后，`Record` / 数组的误报不再出现；如果你之前用 `// arktsup-disable` 压过这类告警，可以移除。
 - `.review-tmp/` 与 `*.tgz` 已不再入库，本地调试目录不会污染 diff。
 
-**Full Changelog**: https://github.com/YangZiCong2503416920/ArkTSUp/compare/v0.1.7...v0.9.0
+**Full Changelog**: https://github.com/YanCeecha/ArkTSUp/compare/v0.1.7...v0.9.0

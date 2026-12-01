@@ -14,7 +14,7 @@
 npm 官方推荐的自动化方式，**无需令牌、无需验证码**：
 
 1. **npm 侧配置（一次性）**：npmjs.com → 包 `arktsup` → Manage Access → Add trusted publisher
-   - GitHub 仓库：`YangZiCong2503416920/ArkTSUp`
+   - GitHub 仓库：`YanCeecha/ArkTSUp`
    - Workflow 名称：`publish.yml`
 2. **每次发版**（两条命令）：
    ```bash

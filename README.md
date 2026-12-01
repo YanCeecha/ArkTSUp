@@ -2,7 +2,7 @@
 
 > A CLI toolkit for HarmonyOS ArkTS developers: JSON → ArkTS type generation, and strict-syntax checking against official ArkTS rules.
 
-[![CI](https://github.com/YangZiCong2503416920/ArkTSUp/actions/workflows/ci.yml/badge.svg)](https://github.com/YangZiCong2503416920/ArkTSUp/actions)
+[![CI](https://github.com/YanCeecha/ArkTSUp/actions/workflows/ci.yml/badge.svg)](https://github.com/YanCeecha/ArkTSUp/actions)
 [![npm](https://img.shields.io/npm/v/arktsup)](https://www.npmjs.com/package/arktsup)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](package.json)
@@ -37,7 +37,7 @@ npm install -g arktsup        # 全局使用
 npx arktsup --version         # 或临时使用
 
 # 方式二：源码构建
-git clone https://github.com/YangZiCong2503416920/ArkTSUp.git
+git clone https://github.com/YanCeecha/ArkTSUp.git
 cd ArkTSUp
 npm install && npm run build
 npm link                      # 全局可用 arktsup

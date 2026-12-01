@@ -8,7 +8,7 @@ arktsup 是 npm 包，任何 CI 都可以用 `npx arktsup` 直接调用，**不�
 
 ```yaml
   - name: ArkTS 严格语法检查
-    uses: YangZiCong2503416920/ArkTSUp/.github/actions/arktsup-check@main
+    uses: YanCeecha/ArkTSUp/.github/actions/arktsup-check@main
     with:
       path: src/main/ets          # 默认 src/main/ets
       min-severity: error         # 默认 error

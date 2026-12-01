@@ -36,11 +36,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/YangZiCong2503416920/ArkTSUp.git"
+    "url": "https://github.com/YanCeecha/ArkTSUp.git"
   },
-  "homepage": "https://github.com/YangZiCong2503416920/ArkTSUp",
+  "homepage": "https://github.com/YanCeecha/ArkTSUp",
   "bugs": {
-    "url": "https://github.com/YangZiCong2503416920/ArkTSUp/issues"
+    "url": "https://github.com/YanCeecha/ArkTSUp/issues"
   },
   "dependencies": {
     "json5": "^2.2.3",
