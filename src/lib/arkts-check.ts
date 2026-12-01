@@ -18,6 +18,7 @@
 import * as ts from 'typescript';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { runArkTs12Extras } from './rules-arkts12';
 
 export type Severity = 'error' | 'warning' | 'info';
 
@@ -48,6 +49,8 @@ export interface ScanOptions {
   ruleOverrides?: Record<string, Severity | 'off'>;
   /** 自定义规则（由 src/lib/custom-rules.ts 的 compileCustomRules 编译） */
   customRules?: readonly CustomRuleHook[];
+  /** C1 双模式：语言模式（默认 undefined = arkts11 现状）；'arkts12' 追加 1.2 专属规则 */
+  lang?: 'arkts11' | 'arkts12';
 }
 
 /** 自定义规则在扫描器中的最小接口（CustomRuleHook 由 CompiledCustomRule 结构化满足） */
@@ -62,6 +65,21 @@ export interface CustomRuleHook {
 /** 某规则名是否为内置规则（供配置校验/未知规则名告警使用） */
 export function isBuiltinRuleName(name: string): boolean {
   return Object.prototype.hasOwnProperty.call(RULE_INFO, name);
+}
+
+/** 内置规则元数据条目（--list-rules / 规则元数据发布物用，C1） */
+export interface BuiltinRuleEntry {
+  id: string;
+  severity: Severity;
+  message: string;
+  fix: string;
+}
+
+/** 全部内置（1.1 共享）规则的元数据快照，按规则名序输出 */
+export function builtinRuleEntries(): BuiltinRuleEntry[] {
+  return Object.keys(RULE_INFO)
+    .sort()
+    .map((id) => ({ id, severity: RULE_INFO[id].severity, message: RULE_INFO[id].message, fix: RULE_INFO[id].fix }));
 }
 
 /**
@@ -1287,6 +1305,11 @@ export function scanSource(file: string, sourceText: string, minSeverity: Severi
       if (!relatedError) continue;
       add('noJsx', jn);
     }
+  }
+
+  // ---- C1 双模式：arkts12 专属规则追加（1.1 模式零改动，语义冻结不受影响） ----
+  if (options.lang === 'arkts12') {
+    findings.push(...runArkTs12Extras(file, sf, sourceText, minSeverity, overrides));
   }
 
   return findings;

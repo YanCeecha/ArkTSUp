@@ -120,6 +120,12 @@ arktsup check --staged
 # API 版本兼容检查：import 的 @ohos.* 模块是否在最低版本可用（不传则自动读 module.json5/app.json5）
 arktsup check src/main/ets --api-version 9
 
+# 语言模式（2.0 双模式）：ArkTS 1.2 / ets-static 静态方言规则集（77 条共享 + 1.2 专属 9 条）
+arktsup check src/main/ets --lang arkts12          # 别名 1.2 / ets-static；默认 arkts11（1.1 现状）
+
+# 规则元数据全表（ruleId/级别/适用模式/来源；--format json 机器可读）
+arktsup check --list-rules --lang arkts12
+
 # 生成 HTML（或 .json）迁移报告：扫描统计 + --fix 修复明细 + 问题表
 arktsup check src/main/ets --fix --report arktsup-report.html
 
@@ -170,6 +176,10 @@ arktsup check src/main/ets
 
 共 77 条规则，全部对照官方文档逐条核验（来源与证据见 [docs/RULES.md](docs/RULES.md)），
 并在 3327 个官方示例文件上验证过误报率（错误级误报 1/3327，为 NDK 互操作边界案例）。
+
+> **ArkTS 1.2（ets-static）双模式（2.0）**：`--lang arkts12` 启用静态方言规则集
+> （77 条共享 + 1.2 专属 9 条，逐条溯源 [docs/RULES-1.2.md](docs/RULES-1.2.md)）；
+> 默认 `arkts11` 模式 77 条语义冻结不变。
 
 | 规则 | 级别 | 说明 |
 | --- | --- | --- |
@@ -365,6 +375,10 @@ npm test        # 构建 + 单元测试（node:test）
 - [ ] **DevEco Studio 插件**：骨架在 `deveco-plugin/`（未编译验证），按 docs/DEVECO-PLUGIN.md 在 DevEco 机器上构建
 - [ ] **语义分析升级（TypeChecker）**：propsByIndex 豁免 / untypedObjectLiteral 上下文 / utilityType 自定义类型 / structural typing（recipe30）
 - [ ] **recipe147（.ts 依赖 .ets）**：目录级跨文件 import 图分析
+- [ ] **v2.0**（spec 见 [docs/SPEC-2.0.md](docs/SPEC-2.0.md)）：
+      C1 双模式引擎已落地 alpha（`--lang arkts12` + 1.2 专属规则 9 条，docs/RULES-1.2.md）；
+      待做：C2 语义引擎 v2（解锁 recipe30/147）→ C3 迁移全流程（`upgrade`）→ C4 可信度体系 → C6 并行/缓存 v2
+      （1.0 性能基线已固化：docs/perf-baseline-1.0.json）
 
 ### ✅ 已补充（P3）
 

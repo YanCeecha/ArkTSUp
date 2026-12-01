@@ -1,0 +1,56 @@
+{
+  "baseline": "1.0.0",
+  "date": "2026-12-01",
+  "frozen": true,
+  "env": {
+    "node": "v24.12.0",
+    "platform": "win32 x64",
+    "cpus": 32,
+    "cpuModel": "Intel(R) Core(TM) i9-14900HX",
+    "toolVersion": "1.0.0"
+  },
+  "corpus": {
+    "files": 500,
+    "dirs": 10,
+    "note": "scripts/bench.mjs 确定性生成（seed=42），.review-tmp/bench-corpus-500（gitignored）"
+  },
+  "method": {
+    "cliCold": "spawn node dist/src/cli.js check <corpus> --no-cache ×3，中位数（含 node 启动开销）",
+    "cliWarm": "缓存预热后 ×2，中位数（全量指纹命中，秒出路径）",
+    "inProcess": "1.0 目录检查流复制（scanFile 全量 + analyzeSemantics 豁免/升级）×2，取中位数；ΔRSS 为进程内存增量"
+  },
+  "results": {
+    "cliColdMs": {
+      "runs": [
+        2996.9,
+        2973.1,
+        2964.4
+      ],
+      "median": 2973.1
+    },
+    "cliWarmMs": {
+      "runs": [
+        284.2,
+        276.4
+      ],
+      "median": 280.3
+    },
+    "inProcessScanMs": {
+      "runs": [
+        2980.9,
+        3911.5
+      ],
+      "median": 3446.2
+    },
+    "inProcessRssDeltaMB": 208.5
+  },
+  "findings": {
+    "total": 549,
+    "errors": 549,
+    "warnings": 0,
+    "infos": 0,
+    "filesScanned": 500,
+    "sha256": "b7d8ea9e776de5eb20f4c16c0c8de4f80c207a8b45cbc275db8912e80bff5abd",
+    "note": "稳定哈希：路径归一化（去语料前缀）+ 排序后序列化；2.0 各阶段必须复现此哈希（1.1 模式）"
+  }
+}

@@ -14,12 +14,15 @@
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import { scanSource, applyAutoFixes, applyRuleConfig, isBuiltinRuleName, DEFAULT_SKIP, ScanReport, Severity, Finding, ScanOptions } from '../lib/arkts-check';
-import { loadConfig, isRuleIgnored } from '../lib/config';
+import { loadConfig, isRuleIgnored, ArktsUpConfig } from '../lib/config';
 import { compileCustomRules } from '../lib/custom-rules';
 import { checkApiVersionInSource, detectMinApiVersion } from '../lib/api-check';
 import { renderHtmlReport, renderJsonReport, FixStats } from '../lib/report';
 import { analyzeSemantics } from '../lib/semantic';
 import { CheckCache, CACHE_FILE, CACHE_VERSION, buildFingerprints, countFindings, isCacheFresh, loadCache, saveCache } from '../lib/cache';
+import { normalizeLang, resolveLangMode, LANG_PROFILES, LangMode } from '../lib/lang-profiles';
+import { ARKTS12_RULE_INFO } from '../lib/rules-arkts12';
+import { listRuleMetadata, listUncovered } from '../lib/rule-metadata';
 
 const SEV_COLOR: Record<string, string> = {
   error: '\x1b[31m',   // red
@@ -48,6 +51,8 @@ export function runCheck(argv: string[]): number {
   let reportFile: string | undefined;
   let semantic = true;
   let useCache = true;
+  let listRules = false;
+  let langCli: string | undefined;
   const extraSkip: string[] = [];
 
   for (let i = 0; i < argv.length; i++) {
@@ -59,6 +64,16 @@ export function runCheck(argv: string[]): number {
         format = v;
         break;
       }
+      case '--lang': {
+        const v = argv[++i];
+        if (!v) { console.error('错误: --lang 需要取值（arkts11 | arkts12 | 1.1 | 1.2 | ets-static）'); return 2; }
+        if (normalizeLang(v) === null) { console.error(`错误: --lang 取值非法 "${v}"（支持: arkts11 | arkts12 | 1.1 | 1.2 | ets-static）`); return 2; }
+        langCli = v;
+        break;
+      }
+      case '--list-rules':
+        listRules = true;
+        break;
       case '--min-severity': {
         const v = argv[++i];
         if (v !== 'error' && v !== 'warning') { console.error('错误: --min-severity 只支持 error | warning'); return 2; }
@@ -102,6 +117,9 @@ export function runCheck(argv: string[]): number {
     }
   }
 
+  // ---- --list-rules：规则元数据列表（C1），不进入扫描 ----
+  if (listRules) return runListRules(langCli, format);
+
   const abs = path.resolve(target);
   if (!fs.existsSync(abs)) {
     console.error(`错误: 路径不存在 ${abs}`);
@@ -111,7 +129,18 @@ export function runCheck(argv: string[]): number {
   const config = loadConfig(isFile ? path.dirname(abs) : abs);
   const skip = new Set([...DEFAULT_SKIP, ...extraSkip, ...(config.ignore?.dirs ?? [])]);
 
+  // ---- C1 双模式：语言模式选择链（CLI --lang > .arktsuprc lang > 默认 arkts11） ----
+  const langResolved = resolveLangMode(langCli, config.lang);
+  if ('error' in langResolved) {
+    console.error('错误: ' + langResolved.error);
+    return 2;
+  }
+  const mode: LangMode = langResolved.mode;
+
   // ---- D6 规则自定义：内置规则级别覆盖 + 声明式自定义规则（.arktsuprc） ----
+  /** 规则名在当前模式下是否已知（内置 / 1.2 专属 / customRules 声明） */
+  const isKnownRuleName = (name: string, m: LangMode, cfg: ArktsUpConfig): boolean =>
+    isBuiltinRuleName(name) || (m === 'arkts12' && name in ARKTS12_RULE_INFO) || (cfg.customRules ?? []).some((c) => c.name === name);
   const ruleOverrides: Record<string, Severity | 'off'> = {};
   if (config.rules) {
     for (const [name, v] of Object.entries(config.rules)) {
@@ -120,8 +149,29 @@ export function runCheck(argv: string[]): number {
       } else {
         console.error(`警告: rules.${name} 级别 ${JSON.stringify(v)} 非法（off|error|warning|info），已忽略`);
       }
-      if (!isBuiltinRuleName(name) && !(config.customRules ?? []).some((c) => c.name === name)) {
-        console.error(`警告: rules.${name} 不是已知规则名（内置或 customRules 中定义），覆盖不会生效`);
+      if (!isKnownRuleName(name, mode, config)) {
+        console.error(`警告: rules.${name} 不是 ${mode} 模式下的已知规则名（内置或 customRules 中定义），覆盖不会生效`);
+      }
+    }
+  }
+  // ---- v2 模式作用域覆盖：rules11 / rules12（优先级高于裸 rules） ----
+  if (config.rules12 && mode !== 'arkts12') {
+    console.error(`提示: .arktsuprc rules12 已配置但当前语言模式为 ${mode}，rules12 不生效（--lang arkts12 或配置 lang: "arkts12" 启用）`);
+  }
+  if (config.rules11 && mode !== 'arkts11') {
+    console.error(`提示: .arktsuprc rules11 已配置但当前语言模式为 ${mode}，rules11 不生效`);
+  }
+  const modeScopedField = mode === 'arkts12' ? 'rules12' : 'rules11';
+  const modeScoped = mode === 'arkts12' ? config.rules12 : config.rules11;
+  if (modeScoped) {
+    for (const [name, v] of Object.entries(modeScoped)) {
+      if (v === 'off' || v === 'error' || v === 'warning' || v === 'info') {
+        ruleOverrides[name] = v;
+      } else {
+        console.error(`警告: ${modeScopedField}.${name} 级别 ${JSON.stringify(v)} 非法（off|error|warning|info），已忽略`);
+      }
+      if (!isKnownRuleName(name, mode, config)) {
+        console.error(`警告: ${modeScopedField}.${name} 不是 ${mode} 模式下的已知规则名（内置或 customRules 中定义），覆盖不会生效`);
       }
     }
   }
@@ -131,9 +181,9 @@ export function runCheck(argv: string[]): number {
     console.error('错误: .arktsuprc 自定义规则配置无效，已中止检查（修正后重试）');
     return 2;
   }
-  const scanOpts: ScanOptions = { ruleOverrides, customRules };
-  // 配置指纹：rules/customRules/ignore 任一变化 -> 增量缓存（D4）自动失效
-  const configHash = JSON.stringify({ ignore: config.ignore, rules: config.rules, customRules: config.customRules });
+  const scanOpts: ScanOptions = { ruleOverrides, customRules, lang: mode };
+  // 配置指纹：lang/rules/rules11/rules12/customRules/ignore 任一变化 -> 增量缓存（D4）自动失效
+  const configHash = JSON.stringify({ ignore: config.ignore, rules: config.rules, rules11: config.rules11, rules12: config.rules12, lang: mode, customRules: config.customRules });
 
   /** 构造一次检查运行（含 --fix 写入），返回处理器与修复统计 */
   const makeProcessor = (): {
@@ -192,7 +242,7 @@ export function runCheck(argv: string[]): number {
     }
     const proc = makeProcessor();
     const report = runOnFiles(stagedFiles, proc);
-    return outputReport(report, proc.getTotalFixed(), format, isRuleIgnored);
+    return outputReport(report, proc.getTotalFixed(), format, isRuleIgnored, { lang: mode, semantic: 'off', version: TOOL_VERSION });
   }
 
   // ---- --watch：监听目录变更自动重查 ----
@@ -201,7 +251,7 @@ export function runCheck(argv: string[]): number {
       console.error('错误: --watch 需要目录路径');
       return 2;
     }
-    return runWatch(abs, { minSeverity, fix, skip, config, format, makeProcessor, runOnFiles });
+    return runWatch(abs, { minSeverity, fix, skip, config, format, lang: mode, makeProcessor, runOnFiles });
   }
 
   // ---- 单次检查 ----
@@ -304,7 +354,10 @@ export function runCheck(argv: string[]): number {
     }
   }
 
-  return outputReport(report, proc.getTotalFixed(), format, isRuleIgnored);
+  // ---- C1：语义状态（check 目录单次模式语义参与；staged/watch/单文件为纯语法） ----
+  const semanticStatus: 'off' | 'full' = semantic && !watch && !staged && !isFile ? 'full' : 'off';
+
+  return outputReport(report, proc.getTotalFixed(), format, isRuleIgnored, { lang: mode, semantic: semanticStatus, version: TOOL_VERSION });
 }
 
 /** 汇总 findings 为报告并应用 .arktsuprc 规则忽略 + D6 级别覆盖 */
@@ -320,17 +373,26 @@ function summarize(findings: Finding[], filesScanned: number, config: ReturnType
   };
 }
 
-/** 输出报告（text/json/markdown）并返回退出码 */
-function outputReport(report: ScanReport, totalFixed: number, format: 'text' | 'json' | 'markdown', _ignored: unknown): number {
+/** 输出报告（text/json/markdown）并返回退出码；meta 为 C1 双模式上下文（arkts11 文本输出保持 1.x 冻结格式） */
+function outputReport(
+  report: ScanReport,
+  totalFixed: number,
+  format: 'text' | 'json' | 'markdown',
+  _ignored: unknown,
+  meta: { lang: LangMode; semantic: 'off' | 'full'; version: string },
+): number {
   if (totalFixed > 0) {
     process.stdout.write(`已自动修复 ${totalFixed} 处（any->Object、var->let、<T>expr->as T、解构拆分；解构/断言后请编译验证）\n`);
   }
   if (format === 'json') {
-    process.stdout.write(JSON.stringify(report, null, 2) + '\n');
+    // C1：顶层新增 lang / semantic / version 字段（只增，既有字段不变）
+    process.stdout.write(JSON.stringify({ ...report, lang: meta.lang, semantic: meta.semantic, version: meta.version }, null, 2) + '\n');
     return report.errors > 0 ? 1 : 0;
   }
   if (format === 'markdown') {
-    process.stdout.write(`## ArkTSUp 检查报告\n\n扫描 ${report.filesScanned} 个 .ets 文件：${report.errors} 错误，${report.warnings} 警告，${report.infos} 提示\n\n`);
+    process.stdout.write(`## ArkTSUp 检查报告\n\n`);
+    if (meta.lang === 'arkts12') process.stdout.write(`语言模式: ${meta.lang}（ArkTS 1.2 / ets-static）\n\n`);
+    process.stdout.write(`扫描 ${report.filesScanned} 个 .ets 文件：${report.errors} 错误，${report.warnings} 警告，${report.infos} 提示\n\n`);
     if (report.findings.length === 0) {
       process.stdout.write('✅ 未发现问题\n');
       return 0;
@@ -342,6 +404,9 @@ function outputReport(report: ScanReport, totalFixed: number, format: 'text' | '
       process.stdout.write(`| ${rel} | ${f.line}:${f.column} | ${f.severity} | ${f.rule} | ${msg} |\n`);
     }
     return report.errors > 0 ? 1 : 0;
+  }
+  if (meta.lang === 'arkts12') {
+    process.stdout.write(`语言模式: ${meta.lang}（ArkTS 1.2 / ets-static，规则集见 arktsup check --list-rules --lang arkts12）\n\n`);
   }
   for (const f of report.findings) {
     const color = SEV_COLOR[f.severity] ?? '';
@@ -373,7 +438,7 @@ function runWatch(
   abs: string,
   opts: {
     minSeverity: Severity; fix: boolean; skip: Set<string>;
-    config: ReturnType<typeof loadConfig>; format: 'text' | 'json' | 'markdown';
+    config: ReturnType<typeof loadConfig>; format: 'text' | 'json' | 'markdown'; lang: LangMode;
     makeProcessor: () => { processFileContent: (f: string, t: string) => Finding[]; getTotalFixed: () => number };
     runOnFiles: (files: string[], proc: { processFileContent: (f: string, t: string) => Finding[] }) => ScanReport;
   },
@@ -384,7 +449,7 @@ function runWatch(
     const files = collectEtsFiles(abs, opts.skip);
     const report = opts.runOnFiles(files, proc);
     process.stdout.write(`\n[watch] ${reason} —— `);
-    outputReport(report, proc.getTotalFixed(), opts.format, null);
+    outputReport(report, proc.getTotalFixed(), opts.format, null, { lang: opts.lang, semantic: 'off', version: TOOL_VERSION });
   };
   runOnce('初始检查');
   let timer: NodeJS.Timeout | undefined;
@@ -410,6 +475,49 @@ function runWatch(
   return -1;
 }
 
+/** --list-rules：规则元数据列表（C1）；模式来自 CLI --lang > cwd 配置 lang > 默认 */
+function runListRules(langCli: string | undefined, format: 'text' | 'json' | 'markdown'): number {
+  const config = loadConfig(process.cwd());
+  const r = resolveLangMode(langCli, config.lang);
+  if ('error' in r) {
+    console.error('错误: ' + r.error);
+    return 2;
+  }
+  const mode = r.mode;
+  const profile = LANG_PROFILES[mode];
+  const rules = listRuleMetadata(mode);
+  const uncovered = listUncovered(mode);
+
+  if (format === 'json') {
+    process.stdout.write(JSON.stringify({
+      lang: mode,
+      label: profile.label,
+      coverage: profile.coverage,
+      source: profile.source,
+      count: rules.length,
+      rules,
+      uncovered,
+    }, null, 2) + '\n');
+    return 0;
+  }
+  const lines: string[] = [];
+  lines.push(`ArkTSUp 规则列表 — 语言模式: ${mode}（${profile.label}）`);
+  lines.push(`覆盖度: ${profile.coverage === 'full' ? 'full（官方规则面全部实现）' : 'partial（仍有官方规则未实现，见末尾清单）'}`);
+  lines.push(`来源: ${profile.source}`);
+  lines.push('');
+  lines.push(`共 ${rules.length} 条规则（ruleId / 级别 / 适用模式 / 说明）:`);
+  for (const rule of rules) {
+    lines.push(`  ${rule.ruleId}  [${rule.severity}]  ${rule.modes.join('+')}  ${rule.message}`);
+  }
+  if (uncovered.length > 0) {
+    lines.push('');
+    lines.push('未覆盖的官方规则（后续版本接入，C2 语义引擎路线图）:');
+    for (const u of uncovered) lines.push(`  - ${u}`);
+  }
+  process.stdout.write(lines.join('\n') + '\n');
+  return 0;
+}
+
 const HELP = `arktsup check — 扫描 .ets 源码中的 ArkTS 不兼容写法
 
 用法:
@@ -418,6 +526,10 @@ const HELP = `arktsup check — 扫描 .ets 源码中的 ArkTS 不兼容写法
 
 选项:
   --format <fmt>        text | json | markdown（默认 text）
+  --lang <mode>         语言模式（C1 双模式）：arkts11（默认，1.1 现状 77 条）|
+                        arkts12（ArkTS 1.2 / ets-static：77 条共享 + 1.2 专属规则）；
+                        别名 1.1 / 1.2 / ets-static；CLI 优先于 .arktsuprc lang 字段
+  --list-rules          列出当前语言模式的规则元数据与覆盖度（--format json 机器可读）
   --min-severity <s>    error | warning（默认 warning）
   --exclude <dirs>      额外跳过的目录（逗号分隔，追加到默认列表）
   --fix                 自动修复：any->Object、var->let、<T>expr->as T、解构拆分（保守子集）
@@ -428,11 +540,14 @@ const HELP = `arktsup check — 扫描 .ets 源码中的 ArkTS 不兼容写法
   --no-semantic         关闭 TypeChecker 语义分析（大工程更快）
   --no-cache            关闭增量缓存（目录模式默认缓存到 .arktsup-cache.json）
 
-配置（.arktsuprc.json，D6 规则自定义）:
-  { "rules": { "propsByIndex": "error", "noFuncBind": "off" },
+配置（.arktsuprc.json，D6 规则自定义 + 2.0 v2 语言模式）:
+  { "lang": "arkts12",
+    "rules": { "propsByIndex": "error", "noFuncBind": "off" },
+    "rules12": { "noObjConstructor": "warning" },
     "customRules": [ { "name": "noDebugger", "message": "禁止 debugger",
                        "selector": "DebuggerStatement" } ] }
-  规则级别覆盖 + AST 选择器 DSL，详见 docs/RULES.md「规则自定义」
+  裸 rules 作用于当前生效模式；rules11/rules12 仅在对应模式生效（优先级高于裸 rules）；
+  规则级别覆盖 + AST 选择器 DSL，详见 docs/RULES.md「规则自定义」与 docs/RULES-1.2.md
 
   -h, --help            显示帮助
 

@@ -2,6 +2,31 @@
 
 所有显著变更记录于此。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [Unreleased] — 2.0.0-alpha（开发中，spec 见 `docs/SPEC-2.0.md`）
+
+### 新增
+
+- **C1 双模式引擎**：`check --lang arkts12`（ArkTS 1.2 / ets-static 静态方言；别名 `1.2` / `ets-static`；
+  模式选择链 CLI > `.arktsuprc lang` > 默认 `arkts11`）。新增 **9 条 1.2 专属规则**
+  （枚举索引访问 / `constructor` 访问 / 子类显式 super / 可选元组 / 稀疏数组 / 默认参数次序 /
+  @Concurrent 闭包 / tagged templates / extends 表达式），逐条溯源 OpenHarmony 官方文档
+  （docs PR 88467 / 93900），见 [docs/RULES-1.2.md](docs/RULES-1.2.md)（含诚实未覆盖清单）
+- `check --list-rules [--lang] [--format json]`：规则元数据全表（ruleId / 级别 / 适用模式 / 来源 / 覆盖度）
+- `.arktsuprc` schema v2：`lang` + 模式作用域级别覆盖 `rules11` / `rules12`（v1 配置全兼容，
+  裸 `rules` 作用于当前生效模式；配置指纹接入增量缓存）
+- `--format json` 顶层新增 `lang` / `semantic` / `version` 字段（只增不改）
+- 公共导出 API 扩展（只增）：`LangMode` / `LANG_PROFILES` / `normalizeLang` / `resolveLangMode` /
+  `listRuleMetadata` / `listUncovered` / `runArkTs12Extras` / `builtinRuleEntries`
+- **1.0 性能基线固化**（2.0 优化锚点）：500 文件确定性语料（`scripts/bench.mjs`，seed=42 可复现），
+  CLI 冷跑中位 **2973ms** / 增量缓存命中 **280ms** / 进程内检查流 **3446ms**；
+  findings 稳定哈希锚点见 [docs/perf-baseline-1.0.json](docs/perf-baseline-1.0.json) 与 [docs/QUALITY-REPORT.md](docs/QUALITY-REPORT.md) §7
+
+### 兼容性
+
+- 默认行为（arkts11）与 1.0.0 完全一致：500 文件语料 findings 哈希逐字节复现 1.0 基线
+  （`b7d8ea9e…`）；测试 **154/154** 全绿（137 原有 + 17 新增）
+- 配置指纹新增 lang/rules11/rules12 输入——升级后首次目录检查全量重扫一次（缓存重建），属预期行为
+
 ## [1.0.0] — 2026-12-01
 
 首个稳定版：不新增功能，专注语义层 Windows 修复与启动健壮性，给出 1.x 兼容承诺（命令参数/输出/退出码、公共导出 API、77 条规则语义冻结）。
