@@ -183,6 +183,46 @@ test('ruleOverrides 可调整 1.2 专属规则级别（含 off）', () => {
   assert.equal(off.length, 0);
 });
 
+// ---------- 官方 samples 实测回归（struct 幽灵签名 / 参数遮蔽） ----------
+
+test('samples 回归: struct 幽灵签名不触发 defaultArgsBehindRequired', () => {
+  // TS 解析器把 struct 体内的 for 头错误恢复成幽灵 MethodDeclaration（方法名 for，
+  // 参数 ['let','i = 0','i','',...]）；守卫必须整体跳过此类签名（官方 samples 4585 文件实测 112 处误报的根因）
+  const structSample = [
+    '@Entry',
+    '@Component',
+    'struct Page {',
+    "  @State msg: string = '';",
+    '  m(): void {',
+    '    for (let i = 0; i < 10; i++) { }',
+    '    for (let tmp = 0; tmp < this.list.length; tmp++) { }',
+    '  }',
+    '}',
+  ].join('\n');
+  assert.equal(rulesOf(structSample, 'defaultArgsBehindRequired', { lang: 'arkts12' }).length, 0);
+  // 正常（非幽灵）签名的真违规仍然要报
+  const real = rulesOf('function f(a = 1, b: number): number { return a + b; }', 'defaultArgsBehindRequired', { lang: 'arkts12' });
+  assert.equal(real.length, 1);
+});
+
+test('samples 回归: @Concurrent 参数名遮蔽顶层名字不算闭包', () => {
+  // 参数不属于 body 子树；参数名与顶层变量同名时引用的是参数（官方 sendable 示例形态）
+  const src = [
+    "import { SingletonA } from './sharedModule';",
+    'let sig: SingletonA = SingletonA.getInstance();',
+    '@Concurrent',
+    'async function test2(sig: SingletonA): Promise<void> {',
+    "  console.info('sendable: ' + String(await sig.getCount()));",
+    '}',
+  ].join('\n');
+  assert.equal(rulesOf(src, 'concurrentNoClosure', { lang: 'arkts12' }).length, 0);
+  // 对照：非参数的顶层引用仍要报
+  const closure = rulesOf(
+    "let sig2: number = 0;\n@Concurrent\nasync function t3(x: number): Promise<void> { await Promise.resolve(String(sig2 + x)); }",
+    'concurrentNoClosure', { lang: 'arkts12' });
+  assert.equal(closure.length, 1);
+});
+
 // ---------- 规则元数据 ----------
 
 test('listRuleMetadata: arkts11 77 条 / arkts12 86 条，来源与模式齐全', () => {

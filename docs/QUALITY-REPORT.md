@@ -153,3 +153,15 @@ sparse 克隆官方 applications_app_samples（master，6995 个 .ets）→ `--e
 - **环境**：Node v24.12.0 / win32 x64 / 24 CPU（完整信息见 json `env`）
 - **2.0 目标**（spec §4.1）：全量扫描耗时 ≤ 基线 50%（即 ≤ ~1487 ms，同硬件）；增量命中维持秒出；
   findings 哈希逐字节一致。
+
+## 8. 官方 samples 回归（2.0.0-alpha C1 双模式，2026-12-02）
+
+语料：openharmony/applications_app_samples 稀疏克隆（仅 .ets，剔除 test/ohosTest 后 **4585 文件**，与 1.x 基线同规模）。详细甄别记录见 [RULES-1.2.md](RULES-1.2.md)「验证」。
+
+| 模式 | 结果 |
+| --- | --- |
+| arkts11（默认） | findings 哈希与 **1.0.0 构建逐字节一致**（`b7dbdca7…`，414 处存量基线）——C1 对 1.1 零扰动 |
+| arkts12（1.2 专属 9 条） | 命中 **0 处**（首轮 112 处误报全部甄别为 struct 幽灵签名/参数遮蔽两根因并修复，回归用例入测试套件） |
+
+已知边界：struct（非 TS 关键字）错误恢复产生的幽灵签名同样影响 1.1 共享规则（存量基线构成部分），
+1.1 冻结面不变；根治归入 C2 语义引擎 v2。

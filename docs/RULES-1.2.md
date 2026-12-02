@@ -54,9 +54,30 @@
 
 ## 验证
 
-- **单测**：`test/lang-mode.test.ts`（17 用例）——每条规则正反例、1.1 冻结等价性、
-  模式选择链、级别覆盖、元数据完整性
-- **冻结等价**：500 文件基准语料上，默认模式与 `--lang arkts11` 的 findings 哈希与
-  1.0 基线逐字节一致（`docs/perf-baseline-1.0.json`）
-- **误报控制**：9 条规则全部为语法层可精确定位项；正反例覆盖存疑边界（尾逗号 vs 真空洞、
-  遮蔽声明、import 豁免、可选参数）
+- **单测**：`test/lang-mode.test.ts`（19 用例）——每条规则正反例、1.1 冻结等价性、模式选择链、
+  级别覆盖、元数据完整性、官方 samples 实测回归（struct 幽灵签名守卫 / @Concurrent 参数遮蔽）
+- **冻结等价（500 文件基准语料）**：默认模式与 `--lang arkts11` 的 findings 哈希与 1.0 基线
+  逐字节一致（`docs/perf-baseline-1.0.json`）
+
+### 官方 samples 回归（2026-12-02，4585 文件）
+
+语料：sparse clone `openharmony/applications_app_samples`（仅 .ets，剔除 test/ohosTest 后 4585 文件，与 1.x 历史基线同规模）。
+
+| 模式 | 结果 |
+| --- | --- |
+| arkts11（默认） | findings 哈希与 **1.0.0 构建逐字节一致**（`b7dbdca7…`，414 处存量基线，C1 零扰动） |
+| arkts12 | 9 条专属规则命中 **0 处**；1.1 子集哈希与基线逐字节一致 |
+
+误报甄别与修复记录（112 → 0）：
+
+1. **struct 幽灵签名**（111 处）：`struct` 非 TS 关键字，TS 错误恢复把 struct 体内的
+   `for (let i = 0; ...)` 等语句恢复成幽灵 MethodDeclaration（方法名 `for`，参数列表为
+   语句片段：`['let','i = 0','i','',...]`），`i = 0` 被当成默认参数 → 后续片段成"必选参数"。
+   守卫：参数含空名 / 保留字名（let/this 等）/ 空文本名的签名整体跳过——正常语法零可能，零误拦。
+2. **@Concurrent 参数遮蔽**（1 处，`arkts-sendable-module.ets`）：参数不属于 body 子树，
+   参数名与顶层变量同名时被误判为闭包引用。修复：收集名单显式覆盖 parameters。
+   官方该示例为合法 taskpool 模式（`new taskpool.Task(test2, sig)`），修复后不再报。
+
+已知解析层边界（诚实披露）：struct 幽灵签名同样影响 **1.1 共享规则**——1.x 历史基线 414 处
+errors 中含此类产物（如 noCtorPropDecls 54 处均为 struct 字段被恢复成 ctor 参数属性）。
+守卫只收严 1.2 专属规则，1.1 冻结面不变；根治路径为 C2 语义引擎 v2（struct 预处理/专用解析）。

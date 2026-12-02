@@ -194,7 +194,26 @@ export function runArkTs12Extras(
   };
 
   // ---- 规则 6：默认参数在必选参数之后（arkts-default-args-behind-required-args） ----
+  /**
+   * TS 错误恢复守卫：ArkUI `struct` 体内（struct 非 TS 关键字）的语句可能被解析成
+   * 幽灵方法签名（方法名 for/while 等关键字，参数列表为语句片段，含空参数名或
+   * 保留字参数名，如 `for (let i = 0; ...)` → params ['let','i = 0','i','',...]）。
+   * 此类签名的参数列表不可信，整体跳过；正常语法下参数名不可能为空或以下保留字，
+   * 守卫零误拦。（1.1 共享规则历史上同样暴露于此类幽灵节点，属解析层已知边界；
+   * 1.2 专属规则在此收严，1.1 冻结面不受影响。）
+   */
+  const INVALID_PARAM_NAMES = new Set(['let', 'var', 'const', 'this', 'function', 'class', 'enum', 'interface', 'namespace', 'declare']);
+  const isGhostSignature = (node: ts.SignatureDeclaration): boolean => {
+    for (const p of node.parameters) {
+      if (!p.name) return true;
+      if (!ts.isIdentifier(p.name) && !ts.isObjectBindingPattern(p.name) && !ts.isArrayBindingPattern(p.name)) return true;
+      // 空文本 Identifier（错误恢复产物，如 `let i: number = 0` 无分号 + `.opacity(...)` 非法语句）
+      if (ts.isIdentifier(p.name) && (p.name.text === '' || INVALID_PARAM_NAMES.has(p.name.text))) return true;
+    }
+    return false;
+  };
   const checkParams = (node: ts.SignatureDeclaration): void => {
+    if (isGhostSignature(node)) return;
     const params = node.parameters;
     let seenDefault = false;
     for (const p of params) {
@@ -266,7 +285,9 @@ export function runArkTs12Extras(
     if (ts.isFunctionDeclaration(n)) {
       if (n.asteriskToken) { add('concurrentNoClosure', n); return; }
       if (!n.body || !n.name) return;
-      // 收集函数体内声明的名字（遮蔽顶层名字的局部声明不算闭包引用）
+      // 收集函数内声明的名字（参数 + 函数体；遮蔽顶层名字的局部声明不算闭包引用）。
+      // 注意：参数不属于 body 子树，必须单独遍历，否则 `function f(sig: T) { sig.x }`
+      // 会把参数 sig 误判为闭包引用（官方 samples 实测踩坑）。
       const declaredInFn = new Set<string>();
       const collectDeclared = (x: ts.Node): void => {
         if ((ts.isVariableDeclaration(x) || ts.isParameter(x) || ts.isBindingElement(x)) && ts.isIdentifier(x.name)) {
@@ -278,6 +299,7 @@ export function runArkTs12Extras(
         }
         ts.forEachChild(x, collectDeclared);
       };
+      for (const p of n.parameters) collectDeclared(p);
       collectDeclared(n.body);
       const checkRef = (x: ts.Node): void => {
         // 类型位置（类型标注/类型引用/泛型实参）不是值引用，不算闭包访问
